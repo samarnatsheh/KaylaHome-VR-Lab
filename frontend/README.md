@@ -8,7 +8,7 @@ The client talks to the backend only through the REST API. Layout changes stay i
 
 ## Status (KHVR-6)
 
-Done: the room shell (4.40 x 3.70 x 2.75 m, origin at the floor centre) and the five models, shown on a desktop page, with unit tests for every size.
+Done: the room shell (4.40 x 3.70 x 2.75 m, origin at the floor centre) and the five models, shown on a desktop page, with tests for every size, the room surfaces and the dev server.
 Not done and not verified: hand tracking and placing furniture by hand (KHVR-11 to 14), and any test on a real headset (KHVR-2). The page offers an "Enter VR" button when the browser supports it; that path has not been tried on a device.
 
 ## Run

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Box3, Vector3 } from 'three';
+import { Box3, Mesh, Vector3 } from 'three';
 import { ROOM, buildRoom } from '../public/room.js';
 import { createRegistry, createFurniture } from '../public/models.js';
 
@@ -72,4 +72,49 @@ test('the showcase layout used by main.js keeps every model inside the walls', (
     assert.ok(b.min.x >= -ROOM.width / 2 && b.max.x <= ROOM.width / 2, `${key} x range ${b.min.x}..${b.max.x}`);
     assert.ok(b.min.z >= -ROOM.depth / 2 && b.max.z <= ROOM.depth / 2, `${key} z range ${b.min.z}..${b.max.z}`);
   }
+});
+
+// Regression: the old room drew a floor plane and a wall box whose bottom face lay in the same plane,
+// which flickers on screen. The room must be six separate surfaces, none sharing a plane with another.
+function surfaces() {
+  const room = buildRoom();
+  room.updateMatrixWorld(true);
+  const list = [];
+  room.traverse((o) => {
+    if (!(o instanceof Mesh)) return;
+    const centre = new Box3().setFromObject(o).getCenter(new Vector3());
+    const normal = new Vector3(0, 0, 1).transformDirection(o.matrixWorld);
+    list.push({ name: o.name, centre, normal });
+  });
+  return list;
+}
+
+test('the room is six separate surfaces: floor, ceiling and four walls', () => {
+  assert.deepEqual(surfaces().map((s) => s.name).sort(),
+    ['ceiling', 'floor', 'wall-back', 'wall-front', 'wall-left', 'wall-right']);
+});
+
+test('no two room surfaces lie in the same plane (no overlapping floor)', () => {
+  const list = surfaces();
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j];
+      const parallel = Math.abs(Math.abs(a.normal.dot(b.normal)) - 1) < 1e-6;
+      const samePlane = Math.abs(a.normal.dot(a.centre.clone().sub(b.centre))) < MM;
+      assert.ok(!(parallel && samePlane), `${a.name} and ${b.name} share a plane`);
+    }
+  }
+});
+
+test('every room surface faces the inside of the room', () => {
+  const inside = new Vector3(0, ROOM.height / 2, 0);
+  for (const s of surfaces()) {
+    assert.ok(s.normal.dot(inside.clone().sub(s.centre)) > 0, `${s.name} faces outward`);
+  }
+});
+
+test('exactly one surface lies at floor level and exactly one at ceiling level', () => {
+  const list = surfaces();
+  assert.equal(list.filter((s) => Math.abs(s.centre.y) < MM).length, 1);
+  assert.equal(list.filter((s) => Math.abs(s.centre.y - ROOM.height) < MM).length, 1);
 });
